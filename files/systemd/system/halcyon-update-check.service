@@ -1,0 +1,8 @@
+[Unit]
+Description=Check for Halcyon OS image updates (metadata only, never auto-downloads)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/halcyon-update-check

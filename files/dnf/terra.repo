@@ -1,0 +1,13 @@
+[terra]
+name=Terra $releasever
+baseurl=https://repos.fyralabs.com/terra$releasever
+enabled=1
+gpgcheck=1
+gpgkey=https://repos.fyralabs.com/terra$releasever/key.asc
+
+[terra-extras]
+name=Terra $releasever (Extras)
+baseurl=https://repos.fyralabs.com/terra$releasever-extras
+enabled=1
+gpgcheck=1
+gpgkey=https://repos.fyralabs.com/terra$releasever-extras/key.asc

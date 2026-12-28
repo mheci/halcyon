@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Graphical session login notifier: pops a KDE notification when a check-only OS update is available.
+set -euo pipefail
+
+STATE_FILE="/var/lib/halcyon/update-available"
+if [[ ! -f "${STATE_FILE}" ]]; then
+    exit 0
+fi
+
+if ! command -v notify-send >/dev/null 2>&1; then
+    exit 0
+fi
+
+sleep 10
+notify-send -a "Halcyon OS" -i system-software-update \
+    "Halcyon OS update available" \
+    "Run 'ujust up' in a terminal to download and upgrade." || true

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Check-only Halcyon OS update notifier: queries registry metadata via `bootc upgrade --check`
+# without downloading any image layers, records availability, and notifies logged-in desktop users.
+set -euo pipefail
+
+STATE_DIR="/var/lib/halcyon"
+STATE_FILE="${STATE_DIR}/update-available"
+mkdir -p "${STATE_DIR}"
+
+if ! command -v bootc >/dev/null 2>&1; then
+    exit 0
+fi
+
+OUT="$(bootc upgrade --check 2>&1)" || {
+    echo "halcyon-update-check: bootc check failed (offline or registry unreachable): ${OUT}" >&2
+    exit 0
+}
+
+if printf '%s\n' "${OUT}" | grep -qiE 'No changes in|already up to date'; then
+    rm -f "${STATE_FILE}"
+    exit 0
+fi
+
+printf '%s\n' "${OUT}" > "${STATE_FILE}"
+chmod 0644 "${STATE_FILE}"
+
+# Notify any active graphical user sessions immediately
+if command -v loginctl >/dev/null 2>&1 && command -v notify-send >/dev/null 2>&1; then
+    while read -r uid user; do
+        [[ -z "${uid}" || -z "${user}" ]] && continue
+        bus="/run/user/${uid}/bus"
+        if [[ -S "${bus}" ]]; then
+            runuser -u "${user}" -- env "DBUS_SESSION_BUS_ADDRESS=unix:path=${bus}" \
+                notify-send -a "Halcyon OS" -i system-software-update \
+                "Halcyon OS update available" \
+                "Run 'ujust up' in a terminal to download and upgrade." || true
+        fi
+    done < <(loginctl list-users --no-legend 2>/dev/null | awk '$1 >= 1000 {print $1, $2}')
+fi

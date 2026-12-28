@@ -1,0 +1,30 @@
+---
+name: Cleanup old GHCR images
+
+on:
+  schedule:
+    - cron: '15 0 * * 0'  # Weekly Sunday 00:15 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  prune_ghcr:
+    name: Prune old GHCR images and orphaned signatures
+    runs-on: ubuntu-latest
+
+    permissions:
+      packages: write
+
+    steps:
+      - name: Delete images older than 30 days (keep at least 14 tagged builds)
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          packages: halcyon
+          older-than: 30 days
+          delete-orphaned-images: true
+          keep-n-tagged: 14
+          keep-n-untagged: 4

@@ -1,0 +1,55 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+modules:
+  # Keep x86_64 Mesa synced with Negativo17 fedora-multimedia before installing i686 multilib gaming deps
+  # so i686 and x86_64 Mesa versions never drift apart across base-image rebuilds.
+  - type: dnf
+    repos:
+      nonfree: negativo17
+    replace:
+      - from-repo: fedora-multimedia
+        skip-unavailable: true
+        packages:
+          - libva
+          - mesa-dri-drivers
+          - mesa-filesystem
+          - mesa-libEGL
+          - mesa-libGL
+          - mesa-libgbm
+          - mesa-va-drivers
+          - mesa-vulkan-drivers
+
+  # Terra + Terra Extras packages (gaming, scheduler, GPU control, browsers, native runtimes)
+  - type: dnf
+    repos:
+      cleanup: true
+      files:
+        - terra.repo
+    install:
+      install-weak-deps: false
+      exclude:
+        - gamemode
+        - gamemode-devel
+        - mangohud
+        - gamescope
+      packages:
+        - scx-scheds
+        - scx-tools
+        - lact
+        - ScopeBuddy
+        - bun
+        - deno
+        - steam
+        - faugus-launcher
+        - heroic-games-launcher
+        - terra-gamescope
+        - terra-gamescope-libs.x86_64
+        - terra-gamescope-libs.i686
+        - terra-mangohud.x86_64
+        - terra-mangohud.i686
+        - protonplus
+        - zen-browser
+        - android-studio
+        - android-udev-rules
+        - mise
+        - starship

@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+modules:
+  # Official vendor RPM repos (Brave Origin, UnityHub, Rex Rune)
+  - type: dnf
+    repos:
+      cleanup: true
+      files:
+        - https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
+        - unityhub.repo
+        - https://pkg.shuv.dev/rpm/dnf/rex-rune.repo
+      keys:
+        - https://pkg.shuv.dev/rex-linux-archive-key.asc
+    install:
+      install-weak-deps: false
+      packages:
+        - brave-origin
+        - unityhub
+        - rex-rune

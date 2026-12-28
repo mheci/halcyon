@@ -1,0 +1,11 @@
+[Unit]
+Description=Notify desktop user if a Halcyon OS update is available
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/halcyon-update-notify
+
+[Install]
+WantedBy=graphical-session.target

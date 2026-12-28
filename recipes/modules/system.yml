@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+modules:
+  - type: files
+    files:
+      - source: system
+        destination: /
+
+  - type: kargs
+    arch: x86_64
+    kargs:
+      - processor.max_cstate=1
+      - nvme_core.default_ps_max_latency_us=0
+
+  - type: systemd
+    system:
+      enabled:
+        - earlyoom.service
+        - greenboot-healthcheck.service
+        - greenboot-set-rollback-trigger.service
+        - scx_loader.service
+        - lactd.service
+        - libvirtd.service
+        - bees-autodetect.service
+        - podman.socket
+        - halcyon-update-check.timer
+        - halcyon-smoke-boot.service
+      disabled:
+        - systemd-oomd.service
+        - systemd-oomd.socket
+      masked:
+        - bootc-fetch-apply-updates.timer
+        - rpm-ostreed-automatic.timer
+        - flatpak-system-updates.timer
+    user:
+      enabled:
+        - halcyon-update-notify.service
+      masked:
+        - flatpak-user-updates.timer
+
+  - type: justfiles
+    validate: true
+    install: true
+    include:
+      - halcyon.just
+
+  - type: script
+    scripts:
+      - configure-system.sh

@@ -1,43 +1,39 @@
-# BlueBuild Template &nbsp; [![bluebuild build badge](https://github.com/blue-build/template/actions/workflows/build.yml/badge.svg)](https://github.com/blue-build/template/actions/workflows/build.yml)
+# Halcyon OS
 
-See the [BlueBuild docs](https://blue-build.org/how-to/setup/) for quick setup instructions for setting up your own repository based on this template.
+[![Build Halcyon OS](https://github.com/mheci/halcyon/actions/workflows/build.yml/badge.svg)](https://github.com/mheci/halcyon/actions/workflows/build.yml)
+[![Cleanup old GHCR images](https://github.com/mheci/halcyon/actions/workflows/clean.yml/badge.svg)](https://github.com/mheci/halcyon/actions/workflows/clean.yml)
 
-After setup, it is recommended you update this README to describe your custom image.
+Custom [BlueBuild](https://blue-build.org/) desktop OS image (`ghcr.io/mheci/halcyon:latest`) built strictly with official BlueBuild v1 modules on top of `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open:latest` (Fedora 45, KDE Plasma, stock kernel + signed NVIDIA Open drivers).
 
-## Installation
+## Stack
 
-> [!WARNING]  
-> [This is an experimental feature](https://www.fedoraproject.org/wiki/Changes/OstreeNativeContainerStable), try at your own discretion.
+- **Base & GPU:** `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open:latest`, Negativo17 `fedora-multimedia` Mesa & codecs, VA-API NVIDIA hardware decode, HDR/VRR env vars, 100 GiB NVIDIA/Mesa shader caches, `lact`, `scx-scheds`/`scx-tools` (`scx_loader` defaulting to `scx_lavd`), low-latency `kargs` (`processor.max_cstate=1`, `nvme_core.default_ps_max_latency_us=0`)
+- **Reliability, Storage & Updates:** `earlyoom` + 16 GB zstd zram (disabling `systemd-oomd`), `greenboot` offline-safe boot health & NVIDIA kmod rollback check, automated `bees` Btrfs deduplication + `compsize`, and **notify-only updates** (all auto-download timers masked; weekly check-only `bootc upgrade --check` KDE desktop notification; run `ujust up` to upgrade everything including the OS)
+- **Gaming & Capture:** `steam`, `steam-devices`, `heroic-games-launcher`, `faugus-launcher`, `terra-gamescope` (+ `i686`/`x86_64` libs), `terra-mangohud` (`i686`/`x86_64`), `ScopeBuddy`, `protonplus`, `obs-studio` + `obs-vkcapture`, `SCSKiller` (SHA-256 verified AppImage), no `gamemode`
+- **Desktop, Browsers & Fonts:** `zen-browser`, `brave-origin`, `BrowserOS` (Firefox removed), `kitty`, `keepassxc`, `mpv`, `lollypop`, `kde-connect`, `blender`, `kdevelop`, full GStreamer codecs & KDE thumbnailers, Nerd Fonts via BlueBuild `fonts` module, zero preinstalled Flatpaks
+- **Dev, Android, Wayland, KVM & AI:** `bun`, `deno`, `nodejs`/`npm`, `uv`, `mise`, `starship`, `unityhub`, `.NET 10 SDK`, `android-studio`, `android-tools`, `scrcpy`, OpenJDK 25, C/C++/Rust/Iced/Flutter & Wayland `-devel`/utils (`wayland-utils`, `wayland-protocols-devel`, `wtype`, `wev`, `wlr-randr`, `qt6-qtwayland-devel`), `podman-docker` + `podman.socket`, KVM/libvirt/`virt-manager`/`edk2-ovmf`/`swtpm`, `OpenCode Desktop`, `T3 Code Desktop`, `XERJ`, local-only `Rex` + `Rex Rune`, and custom `ujust` recipes (`files/justfiles/halcyon.just`)
 
-To rebase an existing atomic Fedora installation to the latest build:
+## Install & Usage
 
-- First rebase to the unsigned image, to get the proper signing keys and policies installed:
-  ```
-  bootc switch ghcr.io/blue-build/template:latest
-  ```
-- Reboot to complete the rebase:
-  ```
-  systemctl reboot
-  ```
-- Then rebase to the signed image, like so:
-  ```
-  bootc switch --enforce-container-sigpolicy ghcr.io/blue-build/template:latest
-  ```
-- Reboot again to complete the installation
-  ```
-  systemctl reboot
-  ```
-
-The `latest` tag will automatically point to the latest build. That build will still always use the Fedora version specified in `recipe.yml`, so you won't get accidentally updated to the next major version.
-
-## ISO
-
-If build on Fedora Atomic, you can generate an offline ISO with the instructions available [here](https://blue-build.org/how-to/generate-iso/#_top). These ISOs cannot unfortunately be distributed on GitHub for free due to large sizes, so for public projects something else has to be used for hosting.
-
-## Verification
-
-These images are signed with [Sigstore](https://www.sigstore.dev/)'s [cosign](https://github.com/sigstore/cosign). You can verify the signature by downloading the `cosign.pub` file from this repo and running the following command:
-
+### Switch from an existing Fedora Atomic / bootc system
 ```bash
-cosign verify --key cosign.pub ghcr.io/blue-build/template
+sudo bootc switch ghcr.io/mheci/halcyon:latest
+systemctl reboot
+```
+
+### First-boot user setup & full-system upgrades
+```bash
+# Provision user-layer AI tools, mise runtimes, Superwhisper, Android SDK, Rex local server, and groups:
+ujust setup-all
+
+# Upgrade everything (Halcyon OS via bootc, Flatpaks if any, mise, Claude Code, Superwhisper):
+ujust up
+
+# Run diagnostics:
+ujust doctor
+```
+
+### Verify image signature
+```bash
+cosign verify --new-bundle-format=false --key cosign.pub ghcr.io/mheci/halcyon:latest
 ```

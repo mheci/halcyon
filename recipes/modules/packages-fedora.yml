@@ -1,0 +1,125 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+modules:
+  # Fedora + Negativo17 fedora-multimedia packages:
+  # KDE/desktop, KDevelop, Wayland deps/utils, codecs, reliability, capture, .NET/Android/C++/Rust/Flutter dev, KVM, CLI.
+  - type: dnf
+    repos:
+      cleanup: true
+      nonfree: negativo17
+    install:
+      install-weak-deps: false
+      allow-erasing: true
+      exclude:
+        - gamemode
+        - mangohud
+        - gamescope
+      packages:
+        # KDE, desktop, security, media, and creative
+        - kde-connect
+        - kitty
+        - lollypop
+        - keepassxc
+        - blender
+        - kdevelop
+        - ffmpegthumbs
+        - kdegraphics-thumbnailers
+        - webp-pixbuf-loader
+        - libheif-tools
+        - gstreamer1-plugins-good
+        - gstreamer1-plugins-bad
+        - gstreamer1-plugins-ugly
+        - gstreamer1-plugin-libav
+        - gstreamer1-vaapi
+        - minisign
+
+        # Reliability, storage, and capture
+        - bees
+        - compsize
+        - earlyoom
+        - greenboot
+        - greenboot-default-health-checks
+        - steam-devices
+        - obs-studio
+        - obs-studio-plugin-vkcapture
+        - obs-studio-plugin-vkcapture-hook-libs.x86_64
+        - obs-studio-plugin-vkcapture-hook-libs.i686
+
+        # Game dev, Android dev, native toolchains, and Wayland deps/utils
+        - dotnet-sdk-10.0
+        - android-tools
+        - scrcpy
+        - java-25-openjdk-devel
+        - gcc
+        - gcc-c++
+        - clang
+        - mold
+        - cmake
+        - ninja-build
+        - pkgconf-pkg-config
+        - wayland-devel
+        - wayland-protocols-devel
+        - wayland-utils
+        - wtype
+        - wev
+        - wlr-randr
+        - qt6-qtwayland-devel
+        - libxkbcommon-devel
+        - vulkan-loader-devel
+        - mesa-libGL-devel
+        - mesa-libEGL-devel
+        - fontconfig-devel
+        - openssl-devel
+        - gtk3-devel
+        - xz-devel
+
+        # Native runtimes, containers, and modern CLI suite
+        - git
+        - gh
+        - nodejs
+        - npm
+        - uv
+        - fastfetch
+        - curl
+        - aria2
+        - mpv
+        - ydotool
+        - jq
+        - yq
+        - bat
+        - eza
+        - zoxide
+        - btop
+        - tree
+        - bc
+        - socat
+        - rsync
+        - 7zip
+        - lsof
+        - strace
+        - bind-utils
+        - nmap-ncat
+        - sqlite
+        - poppler-utils
+        - ImageMagick
+        - ShellCheck
+        - hyperfine
+        - podman-docker
+        - ripgrep
+        - fd-find
+        - unzip
+
+        # KVM / libvirt virtualization
+        - qemu-kvm
+        - libvirt
+        - libvirt-daemon-kvm
+        - virt-manager
+        - edk2-ovmf
+        - swtpm
+        - swtpm-tools
+        - virt-install
+    remove:
+      auto-remove: false
+      packages:
+        - firefox
+        - firefox-langpacks

@@ -1,0 +1,138 @@
+---
+name: Smoke-boot qcow2 in openQA (isotovideo)
+
+on:
+  schedule:
+    - cron: '30 6 * * 0'  # Weekly Sunday 06:30 UTC
+  workflow_dispatch:
+
+env:
+  IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
+  IMAGE_NAME: "halcyon"
+  DEFAULT_TAG: "latest"
+  ISOTOVIDEO_IMAGE: "registry.opensuse.org/devel/openqa/containers/isotovideo:qemu-x86"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  smoke_boot:
+    name: OpenQA smoke-boot (halcyon)
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+
+    steps:
+      - name: Prepare environment
+        run: |
+          {
+            echo "IMAGE_REF=${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${DEFAULT_TAG}"
+            echo "DISK_DIR=${RUNNER_TEMP}/qcow2-halcyon"
+            echo "OPENQA_RESULTS_DIR=${RUNNER_TEMP}/openqa-results-halcyon"
+          } >> "$GITHUB_ENV"
+
+      - name: Maximize build space
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+        with:
+          extra-squeeze: true
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install bcvk & enable KVM
+        run: bash scripts/ci-install-bcvk.sh
+
+      - name: Build UEFI Btrfs qcow2 via bcvk to-disk
+        run: |
+          set -euo pipefail
+          mkdir -p "${DISK_DIR}"
+          podman pull "${IMAGE_REF}"
+
+          VIRTIOFSD_ARGS=()
+          VIRTIOFSD_BIN="$(command -v virtiofsd 2>/dev/null || find /usr/libexec /usr/lib -maxdepth 3 -name virtiofsd -type f 2>/dev/null | head -n 1 || true)"
+          if [[ -n "${VIRTIOFSD_BIN}" ]]; then
+            VIRTIOFSD_ARGS=(--virtiofsd "${VIRTIOFSD_BIN}")
+          fi
+
+          bcvk to-disk \
+            --format qcow2 \
+            --filesystem btrfs \
+            --disk-size 30G \
+            --memory 4096 \
+            --vcpus 2 \
+            "${VIRTIOFSD_ARGS[@]}" \
+            --karg "console=ttyS0,115200" \
+            --karg "halcyon.smoke_test=1" \
+            "${IMAGE_REF}" \
+            "${DISK_DIR}/disk.qcow2"
+          chmod 0644 "${DISK_DIR}/disk.qcow2"
+          ls -lh "${DISK_DIR}/disk.qcow2"
+
+      - name: Boot qcow2 in standalone openQA isotovideo
+        run: |
+          set -euo pipefail
+          mkdir -p "${OPENQA_RESULTS_DIR}"
+          chmod 0777 "${OPENQA_RESULTS_DIR}"
+
+          KVM_PODMAN_ARGS=()
+          KVM_ISOTOVIDEO_ARGS=()
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            KVM_PODMAN_ARGS=(--device /dev/kvm)
+            KVM_ISOTOVIDEO_ARGS=(QEMUCPU=host)
+          else
+            KVM_ISOTOVIDEO_ARGS=(qemu_no_kvm=1)
+          fi
+
+          podman run --rm \
+            "${KVM_PODMAN_ARGS[@]}" \
+            -v "${PWD}/tests/openqa:/tests:ro" \
+            -v "${DISK_DIR}:/assets:ro" \
+            -v /usr/share/OVMF:/ovmf:ro \
+            -v "${OPENQA_RESULTS_DIR}:/results:rw" \
+            -w /results \
+            "${ISOTOVIDEO_IMAGE}" \
+            --exit-status-from-test-results \
+            casedir=/tests \
+            BACKEND=qemu \
+            ARCH=x86_64 \
+            QEMURAM=4096 \
+            QEMUCPUS=2 \
+            QEMUVGA=virtio \
+            UEFI=1 \
+            UEFI_PFLASH_CODE=/ovmf/OVMF_CODE_4M.fd \
+            UEFI_PFLASH_VARS=/ovmf/OVMF_VARS_4M.fd \
+            BOOTFROM=c \
+            HDD_1=/assets/disk.qcow2 \
+            "${KVM_ISOTOVIDEO_ARGS[@]}"
+
+      - name: Print openQA serial console & logs
+        if: always()
+        run: |
+          set +e
+          echo "==> Captured screenshots:"
+          find "${OPENQA_RESULTS_DIR}" -type f -name '*.png' -print || true
+          for serial in "${OPENQA_RESULTS_DIR}/serial0" "${OPENQA_RESULTS_DIR}/serial0.txt" "${OPENQA_RESULTS_DIR}/ulogs/serial0.txt"; do
+            if [[ -f "${serial}" ]]; then
+              echo "==> Serial console log (${serial}):"
+              cat "${serial}"
+              break
+            fi
+          done
+          if [[ -f "${OPENQA_RESULTS_DIR}/autoinst-log.txt" ]]; then
+            echo "==> autoinst-log.txt (last 120 lines):"
+            tail -n 120 "${OPENQA_RESULTS_DIR}/autoinst-log.txt"
+          fi
+
+      - name: Upload openQA screenshots, video, and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openqa-smoke-boot-halcyon
+          path: ${{ env.OPENQA_RESULTS_DIR }}
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true

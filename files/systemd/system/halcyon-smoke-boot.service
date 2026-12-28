@@ -1,0 +1,16 @@
+[Unit]
+Description=Halcyon OS CI Smoke Boot Verification
+ConditionKernelCommandLine=halcyon.smoke_test=1
+Conflicts=serial-getty@ttyS0.service
+After=multi-user.target graphical.target
+Wants=graphical.target
+
+[Service]
+Type=oneshot
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+ExecStart=/usr/libexec/halcyon-verify-boot openqa
+
+[Install]
+WantedBy=multi-user.target
