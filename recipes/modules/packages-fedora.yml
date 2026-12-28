@@ -7,6 +7,12 @@ modules:
     repos:
       cleanup: true
       nonfree: negativo17
+    replace:
+      - from-repo: fedora-multimedia
+        allow-erasing: true
+        packages:
+          - old: gstreamer1-plugins-bad-free
+            new: gstreamer1-plugins-bad
     install:
       install-weak-deps: false
       allow-erasing: true
@@ -27,7 +33,6 @@ modules:
         - webp-pixbuf-loader
         - libheif-tools
         - gstreamer1-plugins-good
-        - gstreamer1-plugins-bad
         - gstreamer1-plugins-ugly
         - gstreamer1-plugin-libav
         - gstreamer1-vaapi
@@ -48,7 +53,6 @@ modules:
         # Game dev, Android dev, native toolchains, and Wayland deps/utils
         - dotnet-sdk-10.0
         - android-tools
-        - scrcpy
         - java-25-openjdk-devel
         - gcc
         - gcc-c++

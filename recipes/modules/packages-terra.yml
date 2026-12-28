@@ -51,5 +51,6 @@ modules:
         - zen-browser
         - android-studio
         - android-udev-rules
+        - scrcpy
         - mise
         - starship
