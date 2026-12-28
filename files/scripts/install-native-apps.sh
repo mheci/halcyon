@@ -37,7 +37,6 @@ resolve_github_asset() {
     href="$(grep -oE 'href="/[^"]*/releases/download/[^"]+"' "${html_file}" | sed -E 's/^href="([^"]+)"$/\1/' | grep -E "${regex}" | head -n 1 || true)"
     if [[ -z "${href}" ]]; then
         rm -f "${html_file}"
-        echo "ERROR: Could not find asset matching '${regex}' in ${repo}@${tag}" >&2
         return 1
     fi
     local asset_name
@@ -45,6 +44,29 @@ resolve_github_asset() {
     digest="$(grep -oE "aria-label=\"Copy to clipboard digest for ${asset_name}\"[^>]*value=\"sha256:[0-9a-f]{64}\"" "${html_file}" | grep -oE '[0-9a-f]{64}' | head -n 1 || true)"
     rm -f "${html_file}"
     printf '%s %s\n' "https://github.com${href}" "${digest}"
+}
+
+resolve_github_latest_matching_asset() {
+    local repo="$1"
+    local regex="$2"
+    local tag_regex="${3:-.}"
+    local feed_file tag result
+    feed_file="$(mktemp)"
+    fetch_url "https://github.com/${repo}/releases.atom" "${feed_file}"
+    while IFS= read -r tag; do
+        [[ -z "${tag}" ]] && continue
+        if ! printf '%s\n' "${tag}" | grep -qE "${tag_regex}"; then
+            continue
+        fi
+        if result="$(resolve_github_asset "${repo}" "${tag}" "${regex}")"; then
+            rm -f "${feed_file}"
+            printf '%s\n' "${result}"
+            return 0
+        fi
+    done < <(grep -oE 'releases/tag/[^"<>]+' "${feed_file}" | sed -E 's|^releases/tag/||; s|%2F|/|g')
+    rm -f "${feed_file}"
+    echo "ERROR: Could not find release asset matching '${regex}' (tag regex '${tag_regex}') in ${repo}" >&2
+    return 1
 }
 
 extract_appimage_to_usr() {
@@ -144,10 +166,9 @@ if ! command -v opencode-desktop >/dev/null 2>&1; then
 fi
 rm -f "/tmp/${OPENCODE_RPM}" /tmp/opencode-SHA256SUMS
 
-# --- BrowserOS (official Linux AppImage, SHA-256 verified via expanded_assets) ---
+# --- BrowserOS (official Linux AppImage, SHA-256 verified via releases.atom + expanded_assets) ---
 echo "==> Downloading & verifying BrowserOS..."
-BROWSEROS_TAG="$(resolve_github_latest_tag browseros-ai/BrowserOS)"
-read -r BROWSEROS_URL BROWSEROS_SHA256 < <(resolve_github_asset browseros-ai/BrowserOS "${BROWSEROS_TAG}" 'x64\.AppImage$')
+read -r BROWSEROS_URL BROWSEROS_SHA256 < <(resolve_github_latest_matching_asset browseros-ai/BrowserOS 'x64\.AppImage$' '^(browserclaw/)?v')
 BROWSEROS_NAME="$(basename "${BROWSEROS_URL}")"
 fetch_url "${BROWSEROS_URL}" "/tmp/${BROWSEROS_NAME}"
 if [[ -n "${BROWSEROS_SHA256}" ]]; then
