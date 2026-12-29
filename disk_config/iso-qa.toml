@@ -1,7 +1,6 @@
 # Automated QA Kickstart configuration for daily openQA full-installation testing.
 # Used only by .github/workflows/smoke-boot.yml; never baked into the production OS image.
-# Note: bootc-image-builder automatically prepends `ostreecontainer` and the `%post`
-# `bootc switch` + "Install finished" marker on /dev/ttyS0.
+# Note: bootc-image-builder automatically prepends `ostreecontainer` and its `bootc switch` %post.
 [customizations.installer.kickstart]
 contents = """
 text
@@ -16,4 +15,22 @@ rootpw --lock
 user --name=halcyon --groups=wheel --password=halcyon --plaintext
 bootloader --append="console=ttyS0,115200 halcyon.smoke_test=1"
 reboot --eject
+
+%pre
+echo "HALCYON_INSTALL_STARTED" > /dev/ttyS0 || true
+%end
+
+%onerror
+echo "HALCYON_INSTALL_ERROR" > /dev/ttyS0 || true
+for log in /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log /tmp/program.log; do
+    if [ -f "$log" ]; then
+        echo "=== $log (tail) ===" > /dev/ttyS0 || true
+        tail -n 60 "$log" > /dev/ttyS0 || true
+    fi
+done
+%end
+
+%post --nochroot --erroronfail
+echo "HALCYON_INSTALL_FINISHED" > /dev/ttyS0
+%end
 """

@@ -13,7 +13,7 @@ sub run {
     my $out;
     while (time() < $deadline) {
         $out = wait_serial(
-            qr/Install finished|Kernel panic|Emergency Mode|Failed to start Switch Root|Oops:|BUG:|Call Trace:|boot data installation failed|An unknown error has occurred|Pane is dead/,
+            qr/HALCYON_INSTALL_FINISHED|HALCYON_INSTALL_ERROR|Install finished|Kernel panic|Emergency Mode|Failed to start Switch Root|Oops:|BUG:|Call Trace:|boot data installation failed|An unknown error has occurred|Pane is dead/,
             60
         );
         save_screenshot;
@@ -21,10 +21,10 @@ sub run {
     }
 
     if (!defined $out) {
-        die "Timed out after 1200s waiting for Anaconda 'Install finished' on serial0";
+        die "Timed out after 1200s waiting for Anaconda 'HALCYON_INSTALL_FINISHED' on serial0";
     }
 
-    if ($out !~ /Install finished/) {
+    if ($out !~ /HALCYON_INSTALL_FINISHED|Install finished/) {
         die "Anaconda installation failed:\n$out";
     }
 
