@@ -170,6 +170,8 @@ jobs:
             echo "==> autoinst-log.txt (last 150 lines):"
             tail -n 150 "${OPENQA_RESULTS_DIR}/autoinst-log.txt"
           fi
+          # Remove multi-GiB QEMU qcow2 overlays before artifact upload (keep screenshots, video, and logs only)
+          rm -rf "${OPENQA_RESULTS_DIR}/raid" || true
 
       - name: Upload openQA screenshots, video, and logs
         if: always()
