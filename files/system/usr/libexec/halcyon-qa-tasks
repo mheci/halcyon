@@ -1,0 +1,276 @@
+#!/usr/bin/env bash
+# End-to-end post-install task verification suite executed inside an installed Halcyon OS VM by openQA.
+# Exercises bootc/Btrfs/zram/tuning, notify-only update policy, bees/earlyoom/greenboot, ujust recipes,
+# real C++/runtime/Wayland/CLI/container workloads, gaming/browser/native apps, and Nerd Fonts.
+set -uo pipefail
+
+FAILURES=0
+PASSES=0
+
+pass() {
+    echo "PASS: $*"
+    PASSES=$((PASSES + 1))
+}
+
+fail() {
+    echo "FAIL: $*" >&2
+    FAILURES=$((FAILURES + 1))
+}
+
+check_cmd() {
+    local label="$1"
+    shift
+    if "$@" >/dev/null 2>&1; then
+        pass "${label}"
+    else
+        fail "${label} (cmd failed: $*)"
+    fi
+}
+
+echo "============================================================"
+echo "=== Halcyon OS Post-Install Multi-Task Verification ==="
+echo "=== User: $(id) ==="
+echo "============================================================"
+
+# 1. OS identity, bootc deployment, Btrfs root, zram, kargs, sysctls, and GPU env
+echo "--- [Task 1] OS identity, bootc, Btrfs, zram, kargs & sysctls ---"
+if grep -q '^ID=halcyon$' /etc/os-release; then
+    pass "/etc/os-release reports ID=halcyon"
+else
+    fail "/etc/os-release missing ID=halcyon"
+fi
+
+if sudo bootc status 2>&1 | grep -q 'ghcr.io/mheci/halcyon'; then
+    pass "bootc status reports ghcr.io/mheci/halcyon deployment"
+else
+    fail "bootc status did not show ghcr.io/mheci/halcyon"
+    sudo bootc status || true
+fi
+
+if findmnt -n -o FSTYPE / | grep -qx 'btrfs'; then
+    pass "Root filesystem is Btrfs"
+else
+    fail "Root filesystem is not Btrfs: $(findmnt -n -o FSTYPE / || true)"
+fi
+
+if swapon --show=NAME,TYPE --noheadings 2>/dev/null | grep -q 'zram0'; then
+    pass "zram0 swap device is active"
+else
+    fail "zram0 swap device is not active"
+fi
+
+CMDLINE="$(< /proc/cmdline)"
+for karg in nvidia-drm.modeset=1 processor.max_cstate=1 nvme_core.default_ps_max_latency_us=0; do
+    if printf '%s\n' "${CMDLINE}" | grep -q -- "${karg}"; then
+        pass "Kernel arg present: ${karg}"
+    else
+        fail "Missing kernel arg: ${karg}"
+    fi
+done
+
+if [[ "$(sysctl -n vm.max_map_count 2>/dev/null || echo 0)" -ge 2147483642 ]] \
+    && [[ "$(sysctl -n fs.inotify.max_user_watches 2>/dev/null || echo 0)" -ge 524288 ]] \
+    && [[ "$(sysctl -n vm.swappiness 2>/dev/null || echo 0)" -eq 100 ]]; then
+    pass "Desktop sysctls applied (max_map_count, inotify, swappiness)"
+else
+    fail "Desktop sysctls mismatch"
+fi
+
+if grep -q '^LIBVA_DRIVER_NAME=nvidia$' /etc/environment.d/90-gpu-dev.conf \
+    && grep -q '^ENABLE_HDR_WSI=1$' /etc/environment.d/90-gpu-dev.conf \
+    && grep -q '^MESA_SHADER_CACHE_MAX_SIZE=100G$' /etc/environment.d/90-gpu-dev.conf; then
+    pass "GPU/HDR/shader-cache environment config present"
+else
+    fail "GPU/HDR/shader-cache environment config incomplete"
+fi
+
+FLATPAK_COUNT="$(flatpak list --app --columns=application 2>/dev/null | wc -l || echo 0)"
+if [[ "${FLATPAK_COUNT}" -eq 0 ]]; then
+    pass "Zero preinstalled Flatpaks verified"
+else
+    fail "Expected 0 preinstalled Flatpaks, found ${FLATPAK_COUNT}"
+fi
+
+# 2. Notify-only update policy (all auto-download timers masked; check-only timer enabled)
+echo "--- [Task 2] Notify-only update policy ---"
+for unit in bootc-fetch-apply-updates.timer rpm-ostreed-automatic.timer flatpak-system-updates.timer; do
+    state="$(systemctl is-enabled "${unit}" 2>/dev/null || true)"
+    if [[ "${state}" == "masked" ]]; then
+        pass "${unit} is masked"
+    else
+        fail "${unit} expected masked, got '${state}'"
+    fi
+done
+
+if systemctl is-enabled --quiet halcyon-update-check.timer; then
+    pass "halcyon-update-check.timer is enabled"
+else
+    fail "halcyon-update-check.timer is not enabled"
+fi
+
+check_cmd "halcyon-update-check runs cleanly" sudo /usr/libexec/halcyon-update-check
+
+# 3. Reliability & Btrfs deduplication automation
+echo "--- [Task 3] earlyoom, greenboot & bees Btrfs dedup ---"
+if systemctl is-active --quiet earlyoom.service && ! systemctl is-active --quiet systemd-oomd.service; then
+    pass "earlyoom active and systemd-oomd inactive"
+else
+    fail "earlyoom/systemd-oomd state unexpected"
+fi
+
+check_cmd "greenboot required NVIDIA kmod check passes" /usr/lib/greenboot/check/required.d/10_nvidia_kmod_check.sh
+check_cmd "compsize inspects Btrfs /etc" sudo compsize /etc
+
+if ls /etc/bees/*.conf >/dev/null 2>&1 && systemctl list-timers 'beesd@*' --all --no-legend | grep -q 'beesd@'; then
+    pass "bees-autodetect configured Btrfs UUID and enabled beesd@.timer"
+else
+    fail "bees-autodetect did not create /etc/bees/*.conf or beesd@.timer"
+    ls -la /etc/bees/ || true
+fi
+
+# 4. ujust recipes
+echo "--- [Task 4] ujust recipes ---"
+if ujust --list 2>&1 | grep -qE '\bup\b' && ujust --list 2>&1 | grep -qE '\bdoctor\b'; then
+    pass "ujust --list exposes Halcyon recipes (up, doctor)"
+else
+    fail "ujust --list missing Halcyon recipes"
+fi
+
+check_cmd "ujust doctor runs cleanly" ujust doctor
+check_cmd "ujust gpu-mode status runs cleanly" ujust gpu-mode status
+check_cmd "ujust setup-virt-groups configures user groups" ujust setup-virt-groups
+
+for grp in libvirt kvm input; do
+    if getent group "${grp}" | grep -qE "(^|[:,])${USER}(,|$)"; then
+        pass "User '${USER}' added to group '${grp}'"
+    else
+        fail "User '${USER}' missing from group '${grp}'"
+    fi
+done
+
+# 5. Real development, compiler, runtime, Wayland, CLI, and container tasks
+echo "--- [Task 5] Real dev, compiler, runtime, Wayland, CLI & container workloads ---"
+WORKDIR="$(mktemp -d)"
+trap 'rm -rf "${WORKDIR}"' EXIT
+
+cat <<'EOF' > "${WORKDIR}/hello.cpp"
+#include <iostream>
+#include <vector>
+int main() {
+    std::vector<int> v{1, 2, 3, 4};
+    int sum = 0;
+    for (int x : v) sum += x;
+    std::cout << "halcyon-cpp-sum=" << sum << "\n";
+    return 0;
+}
+EOF
+
+if g++ -std=c++20 -fuse-ld=mold "${WORKDIR}/hello.cpp" -o "${WORKDIR}/hello-gcc" \
+    && [[ "$("${WORKDIR}/hello-gcc")" == "halcyon-cpp-sum=10" ]]; then
+    pass "g++ + mold compiled and executed C++20 binary"
+else
+    fail "g++ + mold C++20 compile/run failed"
+fi
+
+if clang++ -std=c++20 "${WORKDIR}/hello.cpp" -o "${WORKDIR}/hello-clang" \
+    && [[ "$("${WORKDIR}/hello-clang")" == "halcyon-cpp-sum=10" ]]; then
+    pass "clang++ compiled and executed C++20 binary"
+else
+    fail "clang++ C++20 compile/run failed"
+fi
+
+if [[ "$(bun -e 'console.log(6 * 7)')" == "42" ]]; then
+    pass "bun executed JS snippet"
+else
+    fail "bun execution failed"
+fi
+
+if [[ "$(deno eval 'console.log(6 * 7)')" == "42" ]]; then
+    pass "deno executed TS/JS snippet"
+else
+    fail "deno execution failed"
+fi
+
+if [[ "$(node -e 'console.log(6 * 7)')" == "42" ]]; then
+    pass "node executed JS snippet"
+else
+    fail "node execution failed"
+fi
+
+if [[ "$(uv run --no-project python3 -c 'print(6 * 7)')" == "42" ]]; then
+    pass "uv executed Python snippet"
+else
+    fail "uv execution failed"
+fi
+
+check_cmd "dotnet SDK installed" dotnet --info
+check_cmd "OpenJDK javac available" javac -version
+check_cmd "mise available" mise --version
+check_cmd "starship available" starship --version
+check_cmd "xerj available" xerj --version
+check_cmd "kdevelop available" kdevelop --version
+check_cmd "Wayland + native dev pkg-config headers present" \
+    pkg-config --exists wayland-client wayland-protocols xkbcommon vulkan gl egl openssl gtk+-3.0
+check_cmd "Wayland utilities present" bash -c 'command -v wayland-info wtype wev wlr-randr wl-copy ydotool'
+
+if printf '{"ok":true,"n":3}\n' | jq -e '.ok and .n == 3' >/dev/null \
+    && sqlite3 "${WORKDIR}/test.db" 'CREATE TABLE t(x INT); INSERT INTO t VALUES(99); SELECT x FROM t;' | grep -qx '99' \
+    && rg -q 'halcyon-cpp-sum' "${WORKDIR}/hello.cpp" \
+    && fd -q 'hello\.cpp' "${WORKDIR}" \
+    && shellcheck /usr/libexec/halcyon-update-check; then
+    pass "Modern CLI suite (jq, sqlite3, rg, fd, shellcheck) executed cleanly"
+else
+    fail "Modern CLI suite check failed"
+fi
+
+check_cmd "podman info succeeds via podman.socket" podman info
+
+# 6. Gaming, browsers, native apps, and Nerd Fonts
+echo "--- [Task 6] Gaming, browsers, native apps & Nerd Fonts ---"
+check_cmd "Gaming & capture binaries present" bash -c 'command -v steam gamescope mangohud scopebuddy scb obs blender keepassxc kitty'
+check_cmd "Browsers & AI binaries present" bash -c 'command -v zen-browser brave-origin opencode-desktop browseros t3code scskiller rex rex-rune'
+
+for pkg in firefox gamemode; do
+    if rpm -q "${pkg}" >/dev/null 2>&1; then
+        fail "Excluded RPM '${pkg}' should not be installed"
+    else
+        pass "Excluded RPM '${pkg}' is absent"
+    fi
+done
+
+for app in browseros t3code scskiller; do
+    if [[ -x "/usr/lib/halcyon/apps/${app}/AppRun" && -f "/usr/share/applications/${app}.desktop" ]]; then
+        pass "Immutable native app '${app}' and desktop entry verified"
+    else
+        fail "Immutable native app '${app}' missing AppRun or desktop entry"
+    fi
+done
+
+for svc in rex.service rex-login-server.service; do
+    if systemctl is-active --quiet "${svc}" 2>/dev/null; then
+        fail "Network service ${svc} should remain inactive"
+    else
+        pass "Network service ${svc} is inactive"
+    fi
+done
+
+FC_OUT="$(fc-list : family 2>/dev/null || true)"
+for font in JetBrainsMono FiraCode CaskaydiaCove GeistMono Hack Meslo "Symbols Nerd Font"; do
+    if printf '%s\n' "${FC_OUT}" | grep -qi "${font}"; then
+        pass "Nerd Font registered: ${font}"
+    else
+        fail "Nerd Font missing from fc-list: ${font}"
+    fi
+done
+
+echo "============================================================"
+echo "=== Halcyon QA Tasks Summary: passed=${PASSES}, failed=${FAILURES} ==="
+echo "============================================================"
+
+if [[ "${FAILURES}" -gt 0 ]]; then
+    echo "HALCYON_TASKS_FAIL (failures=${FAILURES})"
+    exit 1
+fi
+
+echo "HALCYON_TASKS_PASS (passed=${PASSES})"
+exit 0

@@ -10,6 +10,7 @@ env:
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
   IMAGE_NAME: "halcyon"
   DEFAULT_TAG: "latest"
+  BIB_IMAGE: "quay.io/centos-bootc/bootc-image-builder:latest"
   ISOTOVIDEO_IMAGE: "registry.opensuse.org/devel/openqa/containers/isotovideo:qemu-x86"
 
 concurrency:
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   smoke_boot:
-    name: OpenQA smoke-boot (halcyon)
+    name: OpenQA full install & task suite (halcyon)
     runs-on: ubuntu-26.04
 
     permissions:
@@ -29,9 +30,13 @@ jobs:
     steps:
       - name: Prepare environment
         run: |
+          USER_UID=$(id -u)
+          USER_GID=$(id -g)
           {
             echo "IMAGE_REF=${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${DEFAULT_TAG}"
-            echo "DISK_DIR=${RUNNER_TEMP}/qcow2-halcyon"
+            echo "USER_UID=${USER_UID}"
+            echo "USER_GID=${USER_GID}"
+            echo "ASSETS_DIR=${RUNNER_TEMP}/openqa-assets-halcyon"
             echo "OPENQA_RESULTS_DIR=${RUNNER_TEMP}/openqa-results-halcyon"
           } >> "$GITHUB_ENV"
 
@@ -43,36 +48,48 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Install bcvk & enable KVM
-        run: bash scripts/ci-install-bcvk.sh
+      - name: Build unattended QA Anaconda ISO via bootc-image-builder
+        id: build_iso
+        uses: osbuild/bootc-image-builder-action@028e4d28330efe546229eb9cb52aee78174d2347 # main
+        with:
+          builder-image: ${{ env.BIB_IMAGE }}
+          config-file: ./disk_config/iso-qa.toml
+          image: ${{ env.IMAGE_REF }}
+          chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
+          types: anaconda-iso
+          additional-args: --use-librepo=True --rootfs=btrfs
 
-      - name: Build UEFI Btrfs qcow2 via bcvk to-disk
+      - name: Prepare blank UEFI disk and reclaim builder disk space
         run: |
           set -euo pipefail
-          mkdir -p "${DISK_DIR}"
-          podman pull "${IMAGE_REF}"
-
-          VIRTIOFSD_ARGS=()
-          VIRTIOFSD_BIN="$(command -v virtiofsd 2>/dev/null || find /usr/libexec /usr/lib -maxdepth 3 -name virtiofsd -type f 2>/dev/null | head -n 1 || true)"
-          if [[ -n "${VIRTIOFSD_BIN}" ]]; then
-            VIRTIOFSD_ARGS=(--virtiofsd "${VIRTIOFSD_BIN}")
+          sudo apt-get update
+          sudo apt-get install -y qemu-utils ovmf
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+              | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
           fi
 
-          bcvk to-disk \
-            --format qcow2 \
-            --filesystem btrfs \
-            --disk-size 30G \
-            --memory 4096 \
-            --vcpus 2 \
-            "${VIRTIOFSD_ARGS[@]}" \
-            --karg "console=ttyS0,115200" \
-            --karg "halcyon.smoke_test=1" \
-            "${IMAGE_REF}" \
-            "${DISK_DIR}/disk.qcow2"
-          chmod 0644 "${DISK_DIR}/disk.qcow2"
-          ls -lh "${DISK_DIR}/disk.qcow2"
+          mkdir -p "${ASSETS_DIR}"
+          ISO_SRC="$(find "${{ steps.build_iso.outputs.output-directory }}" -type f -name '*.iso' | head -n 1)"
+          if [[ -z "${ISO_SRC}" || ! -f "${ISO_SRC}" ]]; then
+            echo "ERROR: Could not locate built ISO under ${{ steps.build_iso.outputs.output-directory }}" >&2
+            exit 1
+          fi
+          mv "${ISO_SRC}" "${ASSETS_DIR}/install.iso"
+          chmod 0644 "${ASSETS_DIR}/install.iso"
 
-      - name: Boot qcow2 in standalone openQA isotovideo
+          # Reclaim podman/osbuild storage before booting QEMU+openQA
+          sudo podman rmi -a -f || true
+          sudo rm -rf "${{ steps.build_iso.outputs.output-directory }}" || true
+
+          qemu-img create -f qcow2 "${ASSETS_DIR}/disk.qcow2" 30G
+          chmod 0666 "${ASSETS_DIR}/disk.qcow2"
+          ls -lh "${ASSETS_DIR}"
+          df -h
+
+      - name: Run complete installation and multi-task suite in openQA isotovideo
         run: |
           set -euo pipefail
           mkdir -p "${OPENQA_RESULTS_DIR}"
@@ -90,7 +107,7 @@ jobs:
           podman run --rm \
             "${KVM_PODMAN_ARGS[@]}" \
             -v "${PWD}/tests/openqa:/tests:ro" \
-            -v "${DISK_DIR}:/assets:ro" \
+            -v "${ASSETS_DIR}:/assets:rw" \
             -v /usr/share/OVMF:/ovmf:ro \
             -v "${OPENQA_RESULTS_DIR}:/results:rw" \
             -w /results \
@@ -99,14 +116,16 @@ jobs:
             casedir=/tests \
             BACKEND=qemu \
             ARCH=x86_64 \
-            QEMURAM=4096 \
-            QEMUCPUS=2 \
+            QEMURAM=6144 \
+            QEMUCPUS=4 \
             QEMUVGA=virtio \
             UEFI=1 \
             UEFI_PFLASH_CODE=/ovmf/OVMF_CODE_4M.fd \
             UEFI_PFLASH_VARS=/ovmf/OVMF_VARS_4M.fd \
             BOOTFROM=c \
+            ISO=/assets/install.iso \
             HDD_1=/assets/disk.qcow2 \
+            PUBLISH_HDD_1=0 \
             "${KVM_ISOTOVIDEO_ARGS[@]}"
 
       - name: Print openQA serial console & logs
@@ -114,7 +133,7 @@ jobs:
         run: |
           set +e
           echo "==> Captured screenshots:"
-          find "${OPENQA_RESULTS_DIR}" -type f -name '*.png' -print || true
+          find "${OPENQA_RESULTS_DIR}" -type f -name '*.png' -print | sort || true
           for serial in "${OPENQA_RESULTS_DIR}/serial0" "${OPENQA_RESULTS_DIR}/serial0.txt" "${OPENQA_RESULTS_DIR}/ulogs/serial0.txt"; do
             if [[ -f "${serial}" ]]; then
               echo "==> Serial console log (${serial}):"
@@ -123,15 +142,15 @@ jobs:
             fi
           done
           if [[ -f "${OPENQA_RESULTS_DIR}/autoinst-log.txt" ]]; then
-            echo "==> autoinst-log.txt (last 120 lines):"
-            tail -n 120 "${OPENQA_RESULTS_DIR}/autoinst-log.txt"
+            echo "==> autoinst-log.txt (last 150 lines):"
+            tail -n 150 "${OPENQA_RESULTS_DIR}/autoinst-log.txt"
           fi
 
       - name: Upload openQA screenshots, video, and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: openqa-smoke-boot-halcyon
+          name: openqa-full-install-halcyon
           path: ${{ env.OPENQA_RESULTS_DIR }}
           if-no-files-found: warn
           retention-days: 14
@@ -155,14 +174,14 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          gh label create openqa-failure --color D93F0B --description "Automated daily openQA smoke-boot failure" --force
+          gh label create openqa-failure --color D93F0B --description "Automated daily openQA full-install failure" --force
           EXISTING="$(gh issue list --label openqa-failure --state open --json number --jq '.[0].number // empty')"
-          BODY="Daily openQA smoke-boot failed on \`${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${DEFAULT_TAG}\`.\n\n- Workflow run: ${RUN_URL}\n- This issue will auto-close once the next openQA smoke-boot succeeds."
+          BODY="Daily openQA full-install & task test failed on \`${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${DEFAULT_TAG}\`.\n\n- Workflow run: ${RUN_URL}\n- This issue will auto-close once the next openQA run succeeds."
           if [[ -n "${EXISTING}" ]]; then
             gh issue comment "${EXISTING}" --body "$(printf '%b' "${BODY}")"
           else
             gh issue create \
-              --title "Daily openQA smoke-boot failed" \
+              --title "Daily openQA full-install test failed" \
               --label openqa-failure \
               --body "$(printf '%b' "${BODY}")"
           fi

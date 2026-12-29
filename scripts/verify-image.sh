@@ -128,6 +128,7 @@ EXPECTED_CONFIGS=(
     /etc/scx_loader/config.toml
     /etc/sysctl.d/99-desktop-tuning.conf
     /usr/share/halcyon/core-daemons.list
+    /usr/libexec/halcyon-qa-tasks
     /usr/libexec/halcyon-update-check
     /usr/libexec/halcyon-update-notify
     /usr/libexec/halcyon-verify-boot
@@ -210,5 +211,16 @@ if [[ -d /var/lib/flatpak/app ]] && [[ -n "$(ls -A /var/lib/flatpak/app 2>/dev/n
     echo "ERROR: Expected zero preinstalled Flatpaks in /var/lib/flatpak/app" >&2
     exit 1
 fi
+
+echo "==> Verifying EFI payloads have no non-trivial POSIX ACLs (prevents bootupctl FAT32 EOPNOTSUPP)..."
+for efi_dir in /usr/lib/efi /usr/lib/bootupd; do
+    if [[ -d "${efi_dir}" ]] && command -v getfacl >/dev/null 2>&1; then
+        if getfacl -R --skip-base "${efi_dir}" 2>/dev/null | grep -q '^# file:'; then
+            echo "ERROR: Non-trivial POSIX ACLs found under ${efi_dir}:" >&2
+            getfacl -R --skip-base "${efi_dir}" >&2
+            exit 1
+        fi
+    fi
+done
 
 echo "==> Halcyon OS image verification passed!"

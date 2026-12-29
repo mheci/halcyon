@@ -1,0 +1,19 @@
+# Automated QA Kickstart configuration for daily openQA full-installation testing.
+# Used only by .github/workflows/smoke-boot.yml; never baked into the production OS image.
+# Note: bootc-image-builder automatically prepends `ostreecontainer` and the `%post`
+# `bootc switch` + "Install finished" marker on /dev/ttyS0.
+[customizations.installer.kickstart]
+contents = """
+text
+lang en_US.UTF-8
+keyboard us
+timezone UTC
+zerombr
+clearpart --all --initlabel
+autopart --nohome --type=btrfs
+network --bootproto=dhcp --device=link --activate --onboot=on
+rootpw --lock
+user --name=halcyon --groups=wheel --password=halcyon --plaintext
+bootloader --append="console=ttyS0,115200 halcyon.smoke_test=1"
+reboot --eject
+"""

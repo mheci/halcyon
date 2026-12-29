@@ -8,11 +8,20 @@ mkdir -p /efi
 # Ensure helper binaries and greenboot hooks are executable
 chmod 0755 \
     /usr/libexec/bees-autodetect \
+    /usr/libexec/halcyon-qa-tasks \
     /usr/libexec/halcyon-update-check \
     /usr/libexec/halcyon-update-notify \
     /usr/libexec/halcyon-verify-boot \
     /usr/lib/greenboot/check/required.d/10_nvidia_kmod_check.sh \
     /usr/lib/greenboot/check/wanted.d/10_services_check.sh
+
+# Strip spurious non-trivial POSIX ACLs from EFI payloads (/usr/lib/efi, /usr/lib/bootupd)
+# so bootupctl's `cp -rp` to FAT32 ESPs does not fail with EOPNOTSUPP during disk installs.
+for efi_dir in /usr/lib/efi /usr/lib/bootupd; do
+    if [[ -d "${efi_dir}" ]]; then
+        setfacl -R -b "${efi_dir}"
+    fi
+done
 
 # Provide ujust alias to blujust so both commands run Halcyon's custom recipes
 if [[ ! -e /usr/bin/ujust && -x /usr/bin/blujust ]]; then
