@@ -54,6 +54,7 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/bib-output" "${ASSETS_DIR}"
           sudo podman pull "${IMAGE_REF}"
           sudo podman run --rm --privileged \
+            --security-opt apparmor=unconfined \
             --security-opt label=type:unconfined_t \
             -v /var/lib/containers/storage:/var/lib/containers/storage \
             -v "${RUNNER_TEMP}/bib-output:/output" \

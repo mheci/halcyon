@@ -15,8 +15,9 @@ chmod 0755 \
     /usr/lib/greenboot/check/required.d/10_nvidia_kmod_check.sh \
     /usr/lib/greenboot/check/wanted.d/10_services_check.sh
 
-# Strip spurious non-trivial POSIX ACLs from EFI payloads (/usr/lib/efi, /usr/lib/bootupd)
-# so bootupctl's `cp -rp` to FAT32 ESPs does not fail with EOPNOTSUPP during disk installs.
+# Strip spurious non-trivial POSIX ACLs from parent dirs and EFI payloads (/usr/lib/efi, /usr/lib/bootupd)
+# so chunkah layers do not re-inherit default ACLs and bootupctl's `cp -rp` to FAT32 ESPs succeeds.
+setfacl -k -b / /usr /usr/lib
 for efi_dir in /usr/lib/efi /usr/lib/bootupd; do
     if [[ -d "${efi_dir}" ]]; then
         find "${efi_dir}" -depth -exec setfacl -k -b {} +
