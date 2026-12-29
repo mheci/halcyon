@@ -16,8 +16,8 @@ END_SWITCH
     sleep 25;
     save_screenshot;
 
-    # Launch kitty via KRunner (Alt+Space) to verify a real Wayland app starts inside Plasma
-    send_key 'alt-space';
+    # Launch kitty via KRunner (Alt+F2) to verify a real Wayland app starts inside Plasma
+    send_key 'alt-f2';
     sleep 3;
     type_string "kitty\n";
     sleep 6;
