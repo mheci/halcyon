@@ -1,6 +1,7 @@
 # Halcyon OS
 
 [![Build Halcyon OS](https://github.com/mheci/halcyon/actions/workflows/build.yml/badge.svg)](https://github.com/mheci/halcyon/actions/workflows/build.yml)
+[![Smoke-boot qcow2 in openQA (isotovideo)](https://github.com/mheci/halcyon/actions/workflows/smoke-boot.yml/badge.svg)](https://github.com/mheci/halcyon/actions/workflows/smoke-boot.yml)
 [![Cleanup old GHCR images](https://github.com/mheci/halcyon/actions/workflows/clean.yml/badge.svg)](https://github.com/mheci/halcyon/actions/workflows/clean.yml)
 
 Custom [BlueBuild](https://blue-build.org/) desktop OS image (`ghcr.io/mheci/halcyon:latest`) built strictly with official BlueBuild v1 modules on top of `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open:latest` (Fedora 45, KDE Plasma, stock kernel + signed NVIDIA Open drivers).

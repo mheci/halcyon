@@ -3,7 +3,7 @@ name: Smoke-boot qcow2 in openQA (isotovideo)
 
 on:
   schedule:
-    - cron: '30 6 * * 0'  # Weekly Sunday 06:30 UTC
+    - cron: '45 6 * * *'  # Daily 06:45 UTC (after 06:00 UTC daily image build)
   workflow_dispatch:
 
 env:
@@ -136,3 +136,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           overwrite: true
+
+  ci_status:
+    name: Update daily openQA failure issue
+    needs: [smoke_boot]
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+
+    permissions:
+      issues: write
+
+    steps:
+      - name: Open or update openQA failure issue (scheduled runs)
+        if: needs.smoke_boot.result == 'failure' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh label create openqa-failure --color D93F0B --description "Automated daily openQA smoke-boot failure" --force
+          EXISTING="$(gh issue list --label openqa-failure --state open --json number --jq '.[0].number // empty')"
+          BODY="Daily openQA smoke-boot failed on \`${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${DEFAULT_TAG}\`.\n\n- Workflow run: ${RUN_URL}\n- This issue will auto-close once the next openQA smoke-boot succeeds."
+          if [[ -n "${EXISTING}" ]]; then
+            gh issue comment "${EXISTING}" --body "$(printf '%b' "${BODY}")"
+          else
+            gh issue create \
+              --title "Daily openQA smoke-boot failed" \
+              --label openqa-failure \
+              --body "$(printf '%b' "${BODY}")"
+          fi
+
+      - name: Auto-close openQA failure issue on recovery
+        if: needs.smoke_boot.result == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --label openqa-failure --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "${EXISTING}" ]]; then
+            gh issue close "${EXISTING}" --comment "Resolved by passing openQA run ${RUN_URL}."
+          fi
