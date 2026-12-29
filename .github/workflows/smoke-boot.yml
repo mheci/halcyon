@@ -49,6 +49,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Syntax-check openQA test modules before ISO build
+        run: |
+          set -euo pipefail
+          podman run --rm --entrypoint bash \
+            -v "${PWD}/tests/openqa:/tests:ro" \
+            "${ISOTOVIDEO_IMAGE}" \
+            -euo pipefail -c '
+              perl -I/usr/lib/os-autoinst -I/tests -c /tests/main.pm
+              for mod in /tests/tests/*.pm; do
+                pkg="$(basename "${mod}" .pm)"
+                perl -I/usr/lib/os-autoinst -I/tests -e "package ${pkg}; do q(${mod}) or die \$@ || \$!;"
+                echo "Syntax OK: ${mod} (package ${pkg})"
+              done
+            '
+
       - name: Build unattended QA Anaconda ISO via bootc-image-builder
         run: |
           set -euo pipefail
