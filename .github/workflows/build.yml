@@ -84,6 +84,22 @@ jobs:
           - recipe.yml
 
     steps:
+      - name: Strip default POSIX ACL from /opt/podman-distrobox
+        run: |
+          set -euo pipefail
+          # GitHub Ubuntu runners set default:user:runner:rwx on /opt. blue-build/github-action
+          # places rootless Podman storage under /opt/podman-distrobox, which otherwise stamps
+          # extracted layers with system.posix_acl_access (user:root:rwx inside userns) and
+          # causes bootupctl's FAT32 ESP copy to fail with EOPNOTSUPP.
+          sudo mkdir -p /opt/podman-distrobox
+          sudo chown "$(id -u):$(id -g)" /opt/podman-distrobox
+          sudo setfacl -k -b /opt/podman-distrobox
+          if getfacl --skip-base /opt/podman-distrobox 2>/dev/null | grep -q '^# file:'; then
+            echo "ERROR: /opt/podman-distrobox still has non-trivial POSIX ACLs" >&2
+            getfacl /opt/podman-distrobox >&2
+            exit 1
+          fi
+
       - name: Build Custom Image
         uses: blue-build/github-action@v1.15
         with:

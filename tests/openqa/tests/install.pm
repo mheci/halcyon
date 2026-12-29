@@ -13,7 +13,7 @@ sub run {
     my $out;
     while (time() < $deadline) {
         $out = wait_serial(
-            qr/HALCYON_INSTALL_FINISHED|HALCYON_INSTALL_ERROR|Install finished|Kernel panic|Emergency Mode|Failed to start Switch Root|Oops:|BUG:|Call Trace:|boot data installation failed|An unknown error has occurred|Pane is dead/,
+            qr/HALCYON_INSTALL_FINISHED|HALCYON_INSTALL_ERROR|Install finished|UEFI Interactive Shell|Kernel panic|Emergency Mode|Failed to start Switch Root|Oops:|BUG:|Call Trace:|boot data installation failed|An unknown error has occurred|Pane is dead/,
             60
         );
         save_screenshot;
