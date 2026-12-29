@@ -30,7 +30,8 @@ concurrency:
 jobs:
   build:
     name: Build disk images (${{ matrix.disk-type }})
-    runs-on: ubuntu-26.04
+    # Pin ubuntu-24.04 (6.8/6.11 kernel) until osbuild MountGuard fixes MS_PRIVATE+MS_REMOUNT EACCES on newer kernels (osbuild#2579)
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +71,7 @@ jobs:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
           chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
           types: ${{ matrix.disk-type }}
-          additional-args: --use-librepo=True --rootfs=btrfs
+          additional-args: --use-librepo=True --rootfs=ext4
 
       - name: Upload disk images and Checksum to Job Artifacts
         if: inputs.upload-to-s3 != true && github.event_name != 'pull_request'

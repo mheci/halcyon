@@ -9,7 +9,7 @@ keyboard us
 timezone UTC
 zerombr
 clearpart --all --initlabel
-autopart --nohome --type=btrfs
+autopart --nohome --noswap --type=plain --fstype=ext4
 network --bootproto=dhcp --device=link --activate --onboot=on
 rootpw --lock
 user --name=halcyon --groups=wheel --password=halcyon --plaintext

@@ -21,7 +21,6 @@ modules:
         - scx_loader.service
         - lactd.service
         - libvirtd.service
-        - bees-autodetect.service
         - podman.socket
         - halcyon-update-check.timer
         - halcyon-smoke-boot.service

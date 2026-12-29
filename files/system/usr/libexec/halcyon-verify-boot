@@ -15,9 +15,8 @@ VM_ALLOWLIST_COMMON=(
     lactd.service
 )
 
-# Extra units allowed to skip/fail in headless ephemeral virtiofs bcvk VMs (no display, no Btrfs/ostree/GRUB/TPM)
+# Extra units allowed to skip/fail in headless ephemeral virtiofs bcvk VMs (no display, no ostree/GRUB/TPM)
 VM_ALLOWLIST_BCVK=(
-    bees-autodetect.service
     greenboot-healthcheck.service
     virt-secret-init-encryption.service
     plasma-login-manager.service
@@ -40,7 +39,7 @@ is_allowlisted() {
                 return 0
             fi
         done
-        if [[ "${unit}" == beesd@*.service || "${unit}" == plymouth-*.service || "${unit}" == systemd-backlight@*.service ]]; then
+        if [[ "${unit}" == plymouth-*.service || "${unit}" == systemd-backlight@*.service ]]; then
             return 0
         fi
     fi

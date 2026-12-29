@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end post-install task verification suite executed inside an installed Halcyon OS VM by openQA.
-# Exercises bootc/Btrfs/zram/tuning, notify-only update policy, bees/earlyoom/greenboot, ujust recipes,
+# Exercises bootc/ext4/zram/tuning, notify-only update policy, earlyoom/greenboot, ujust recipes,
 # real C++/runtime/Wayland/CLI/container workloads, gaming/browser/native apps, and Nerd Fonts.
 set -uo pipefail
 
@@ -32,8 +32,8 @@ echo "=== Halcyon OS Post-Install Multi-Task Verification ==="
 echo "=== User: $(id) ==="
 echo "============================================================"
 
-# 1. OS identity, bootc deployment, Btrfs root, zram, kargs, sysctls, and GPU env
-echo "--- [Task 1] OS identity, bootc, Btrfs, zram, kargs & sysctls ---"
+# 1. OS identity, bootc deployment, ext4 root, zram, kargs, sysctls, and GPU env
+echo "--- [Task 1] OS identity, bootc, ext4, zram, kargs & sysctls ---"
 if grep -Eq '^ID="?fedora"?$' /etc/os-release && grep -Eq '^VARIANT_ID="?halcyon"?$' /etc/os-release; then
     pass "/etc/os-release reports ID=fedora and VARIANT_ID=halcyon"
 else
@@ -48,10 +48,16 @@ else
     sudo bootc status || true
 fi
 
-if findmnt -n -o SOURCE / | grep -qx 'composefs' && findmnt -T /sysroot -n -o FSTYPE | grep -qx 'btrfs' && findmnt -T /var -n -o FSTYPE | grep -qx 'btrfs'; then
-    pass "Root is composefs backed by Btrfs (/sysroot and /var)"
+if findmnt -n -o SOURCE / | grep -qx 'composefs' && findmnt -T /sysroot -n -o FSTYPE | grep -qx 'ext4' && findmnt -T /var -n -o FSTYPE | grep -qx 'ext4'; then
+    pass "Root is composefs backed by ext4 (/sysroot and /var)"
 else
     fail "Unexpected root/sysroot/var layout: /=$(findmnt -n -o SOURCE,FSTYPE / || true), /sysroot=$(findmnt -T /sysroot -n -o FSTYPE || true), /var=$(findmnt -T /var -n -o FSTYPE || true)"
+fi
+
+if grep -Eq '^[[:space:]]*type[[:space:]]*=[[:space:]]*"ext4"[[:space:]]*$' /usr/lib/bootc/install/50-halcyon.toml; then
+    pass "bootc install config defaults root filesystem to ext4"
+else
+    fail "Missing or unexpected /usr/lib/bootc/install/50-halcyon.toml"
 fi
 
 if swapon --show=NAME,TYPE --noheadings 2>/dev/null | grep -q 'zram0'; then
@@ -111,8 +117,8 @@ fi
 
 check_cmd "halcyon-update-check runs cleanly" sudo /usr/libexec/halcyon-update-check
 
-# 3. Reliability & Btrfs deduplication automation
-echo "--- [Task 3] earlyoom, greenboot & bees Btrfs dedup ---"
+# 3. Reliability & boot health checks
+echo "--- [Task 3] earlyoom & greenboot ---"
 if systemctl is-active --quiet earlyoom.service && ! systemctl is-active --quiet systemd-oomd.service; then
     pass "earlyoom active and systemd-oomd inactive"
 else
@@ -120,14 +126,6 @@ else
 fi
 
 check_cmd "greenboot required NVIDIA kmod check passes" /usr/lib/greenboot/check/required.d/10_nvidia_kmod_check.sh
-check_cmd "compsize inspects Btrfs /var/log" sudo compsize /var/log
-
-if ls /etc/bees/*.conf >/dev/null 2>&1 && systemctl list-timers 'beesd@*' --all --no-legend | grep -q 'beesd@'; then
-    pass "bees-autodetect configured Btrfs UUID and enabled beesd@.timer"
-else
-    fail "bees-autodetect did not create /etc/bees/*.conf or beesd@.timer"
-    ls -la /etc/bees/ || true
-fi
 
 # 4. ujust recipes
 echo "--- [Task 4] ujust recipes ---"

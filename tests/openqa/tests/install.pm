@@ -7,7 +7,7 @@ sub run {
     save_screenshot;
     send_key 'ret';
 
-    # Wait for complete unattended Anaconda installation onto the blank 30 GiB UEFI Btrfs disk.
+    # Wait for complete unattended Anaconda installation onto the blank 30 GiB UEFI ext4 disk.
     # Capture periodic screenshots so live installer progress is visible in artifacts.
     my $deadline = time() + 1200;
     my $out;
@@ -28,7 +28,7 @@ sub run {
         die "Anaconda installation failed:\n$out";
     }
 
-    record_info('Install OK', 'Complete UEFI Btrfs Anaconda installation finished cleanly.');
+    record_info('Install OK', 'Complete UEFI ext4 Anaconda installation finished cleanly.');
 }
 
 sub test_flags {

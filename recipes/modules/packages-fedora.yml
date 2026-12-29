@@ -39,8 +39,6 @@ modules:
         - minisign
 
         # Reliability, storage, and capture
-        - bees
-        - compsize
         - earlyoom
         - greenboot
         - greenboot-default-health-checks

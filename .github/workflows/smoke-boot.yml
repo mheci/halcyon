@@ -82,7 +82,7 @@ jobs:
             --output /output \
             --chown "${USER_UID}:${USER_GID}" \
             --use-librepo=True \
-            --rootfs=btrfs \
+            --rootfs=ext4 \
             --type anaconda-iso \
             "${IMAGE_REF}"
 

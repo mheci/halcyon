@@ -155,13 +155,6 @@ setup-virt-groups:
     sudo usermod -aG libvirt,kvm,input "${USER}"
     echo "Added ${USER} to libvirt, kvm, and input groups. Log out and back in to apply."
 
-# Show automated beesd Btrfs deduplication timer status and configs
-bees-status:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    systemctl list-timers 'beesd@*' --all
-    ls -la /etc/bees/ 2>/dev/null || echo "No /etc/bees configs yet."
-
 # Download XERJ local neural query model bundle (~390 MiB) into ~/.local/share/xerj/model
 setup-xerj-model:
     #!/usr/bin/env bash
@@ -215,7 +208,7 @@ gpu-mode mode="status":
             ;;
     esac
 
-# Run unified OS health diagnostics (GPU, daemons, greenboot, beesd, shader cache, Flatpak policy, KeePassXC bridge)
+# Run unified OS health diagnostics (GPU, daemons, greenboot, shader cache, Flatpak policy, KeePassXC bridge)
 doctor:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -244,8 +237,6 @@ doctor:
     echo "--- Update Policy (notify-only, never auto-download) ---"
     echo "  bootc-fetch-apply-updates.timer: $(systemctl is-enabled bootc-fetch-apply-updates.timer 2>/dev/null || true)"
     echo "  halcyon-update-check.timer:      $(systemctl is-enabled halcyon-update-check.timer 2>/dev/null || true)"
-    echo "--- beesd Btrfs Dedup ---"
-    systemctl list-timers 'beesd@*' --all --no-pager 2>/dev/null || echo "  (no timers)"
     echo "--- Flatpak Policy (expect 0 preinstalled) ---"
     if command -v flatpak >/dev/null 2>&1; then
         COUNT="$(flatpak list --app --columns=application 2>/dev/null | wc -l || echo 0)"

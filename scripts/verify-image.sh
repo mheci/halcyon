@@ -7,8 +7,6 @@ EXPECTED_BINARIES=(
     scxctl
     earlyoom
     lact
-    beesd
-    compsize
     scopebuddy
     scb
     scskiller
@@ -73,7 +71,6 @@ EXPECTED_RPMS=(
     terra-gamescope-libs
     terra-mangohud
     earlyoom
-    bees
     greenboot
     greenboot-default-health-checks
     obs-studio-plugin-vkcapture
@@ -107,7 +104,6 @@ EXPECTED_ENABLED_UNITS=(
     scx_loader.service
     lactd.service
     libvirtd.service
-    bees-autodetect.service
     podman.socket
     halcyon-update-check.timer
     halcyon-smoke-boot.service
@@ -132,7 +128,7 @@ EXPECTED_CONFIGS=(
     /usr/libexec/halcyon-update-check
     /usr/libexec/halcyon-update-notify
     /usr/libexec/halcyon-verify-boot
-    /usr/libexec/bees-autodetect
+    /usr/lib/bootc/install/50-halcyon.toml
     /usr/share/bluebuild/justfiles/halcyon.just
     /usr/share/applications/browseros.desktop
     /usr/share/applications/t3code.desktop
@@ -205,6 +201,12 @@ for cfg in "${EXPECTED_CONFIGS[@]}"; do
         exit 1
     }
 done
+
+echo "==> Verifying default bootc root filesystem config (ext4)..."
+if ! grep -Eq '^[[:space:]]*type[[:space:]]*=[[:space:]]*"ext4"[[:space:]]*$' /usr/lib/bootc/install/50-halcyon.toml; then
+    echo "ERROR: /usr/lib/bootc/install/50-halcyon.toml does not set type = \"ext4\"" >&2
+    exit 1
+fi
 
 echo "==> Verifying zero preinstalled Flatpaks..."
 if [[ -d /var/lib/flatpak/app ]] && [[ -n "$(ls -A /var/lib/flatpak/app 2>/dev/null)" ]]; then
