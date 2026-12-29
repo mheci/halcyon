@@ -28,7 +28,7 @@ END_SWITCH
     sleep 3;
 
     my $verify_cmd = <<'END_VERIFY';
-( set -u; ok=1; pgrep -u halcyon -x kwin_wayland >/dev/null || { echo "FAIL: kwin_wayland not running"; ok=0; }; pgrep -u halcyon -x plasmashell >/dev/null || { echo "FAIL: plasmashell not running"; ok=0; }; pgrep -u halcyon -x kitty >/dev/null && echo "PASS: kitty running in Plasma Wayland" || echo "INFO: kitty not detected via KRunner"; printf 'halcyon\n' | sudo -S dmesg --nopager | grep -qE "Kernel panic|Oops:|BUG:|Call Trace:" && { echo "FAIL: dmesg kernel error after desktop login"; ok=0; }; if [ "$ok" -eq 1 ]; then echo "HALCYON_DESKTOP_PASS"; else echo "HALCYON_DESKTOP_FAIL"; fi ) 2>&1 | sudo tee /dev/ttyS0
+( set -u; for _ in $(seq 1 15); do pgrep -u halcyon -x kwin_wayland >/dev/null && pgrep -u halcyon -x plasmashell >/dev/null && break; sleep 2; done; ok=1; pgrep -u halcyon -x kwin_wayland >/dev/null || { echo "FAIL: kwin_wayland not running"; ok=0; }; pgrep -u halcyon -x plasmashell >/dev/null || { echo "FAIL: plasmashell not running"; ok=0; }; pgrep -u halcyon -x kitty >/dev/null && echo "PASS: kitty running in Plasma Wayland" || echo "INFO: kitty not detected via KRunner"; printf 'halcyon\n' | sudo -S dmesg --nopager | grep -qE "Kernel panic|Oops:|BUG:|Call Trace:" && { echo "FAIL: dmesg kernel error after desktop login"; ok=0; }; if [ "$ok" -eq 1 ]; then echo "HALCYON_DESKTOP_PASS"; else echo "HALCYON_DESKTOP_FAIL"; fi ) 2>&1 | sudo tee /dev/ttyS0
 END_VERIFY
     chomp $verify_cmd;
     type_string "$verify_cmd\n";
