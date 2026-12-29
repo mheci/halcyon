@@ -34,10 +34,10 @@ echo "============================================================"
 
 # 1. OS identity, bootc deployment, Btrfs root, zram, kargs, sysctls, and GPU env
 echo "--- [Task 1] OS identity, bootc, Btrfs, zram, kargs & sysctls ---"
-if grep -q '^ID=halcyon$' /etc/os-release; then
-    pass "/etc/os-release reports ID=halcyon"
+if grep -q '^VARIANT_ID=halcyon$' /etc/os-release && grep -q '^ID=fedora$' /etc/os-release; then
+    pass "/etc/os-release reports ID=fedora and VARIANT_ID=halcyon"
 else
-    fail "/etc/os-release missing ID=halcyon"
+    fail "/etc/os-release missing expected ID=fedora / VARIANT_ID=halcyon"
 fi
 
 if sudo bootc status 2>&1 | grep -q 'ghcr.io/mheci/halcyon'; then

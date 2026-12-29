@@ -49,15 +49,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Build unattended QA Anaconda ISO via bootc-image-builder
-        id: build_iso
-        uses: osbuild/bootc-image-builder-action@028e4d28330efe546229eb9cb52aee78174d2347 # main
-        with:
-          builder-image: ${{ env.BIB_IMAGE }}
-          config-file: ./disk_config/iso-qa.toml
-          image: ${{ env.IMAGE_REF }}
-          chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
-          types: anaconda-iso
-          additional-args: --use-librepo=True --rootfs=btrfs
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/bib-output" "${ASSETS_DIR}"
+          sudo podman pull "${IMAGE_REF}"
+          sudo podman run --rm --privileged \
+            --security-opt label=type:unconfined_t \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            -v "${RUNNER_TEMP}/bib-output:/output" \
+            -v "${PWD}/disk_config/iso-qa.toml:/config.toml:ro" \
+            "${BIB_IMAGE}" \
+            build \
+            --output /output \
+            --chown "${USER_UID}:${USER_GID}" \
+            --use-librepo=True \
+            --rootfs=btrfs \
+            --type anaconda-iso \
+            "${IMAGE_REF}"
 
       - name: Prepare blank UEFI disk and reclaim builder disk space
         run: |
@@ -71,10 +79,9 @@ jobs:
             sudo udevadm trigger --name-match=kvm
           fi
 
-          mkdir -p "${ASSETS_DIR}"
-          ISO_SRC="$(find "${{ steps.build_iso.outputs.output-directory }}" -type f -name '*.iso' | head -n 1)"
+          ISO_SRC="$(find "${RUNNER_TEMP}/bib-output" -type f -name '*.iso' | head -n 1)"
           if [[ -z "${ISO_SRC}" || ! -f "${ISO_SRC}" ]]; then
-            echo "ERROR: Could not locate built ISO under ${{ steps.build_iso.outputs.output-directory }}" >&2
+            echo "ERROR: Could not locate built ISO under ${RUNNER_TEMP}/bib-output" >&2
             exit 1
           fi
           mv "${ISO_SRC}" "${ASSETS_DIR}/install.iso"
@@ -82,7 +89,7 @@ jobs:
 
           # Reclaim podman/osbuild storage before booting QEMU+openQA
           sudo podman rmi -a -f || true
-          sudo rm -rf "${{ steps.build_iso.outputs.output-directory }}" || true
+          sudo rm -rf "${RUNNER_TEMP}/bib-output" || true
 
           qemu-img create -f qcow2 "${ASSETS_DIR}/disk.qcow2" 30G
           chmod 0666 "${ASSETS_DIR}/disk.qcow2"

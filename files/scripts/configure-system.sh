@@ -19,7 +19,12 @@ chmod 0755 \
 # so bootupctl's `cp -rp` to FAT32 ESPs does not fail with EOPNOTSUPP during disk installs.
 for efi_dir in /usr/lib/efi /usr/lib/bootupd; do
     if [[ -d "${efi_dir}" ]]; then
-        setfacl -R -b "${efi_dir}"
+        find "${efi_dir}" -depth -exec setfacl -k -b {} +
+        if getfacl -R --skip-base "${efi_dir}" 2>/dev/null | grep -q '^# file:'; then
+            echo "ERROR: ACLs still present under ${efi_dir} after setfacl -k -b" >&2
+            getfacl -R --skip-base "${efi_dir}" >&2
+            exit 1
+        fi
     fi
 done
 

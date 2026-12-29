@@ -20,6 +20,6 @@ modules:
     properties:
       NAME: Halcyon OS
       PRETTY_NAME: Halcyon OS (Fedora Kinoite NVIDIA Open)
-      ID: halcyon
+      VARIANT_ID: halcyon
 
   - type: signing
