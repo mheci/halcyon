@@ -110,7 +110,7 @@ jobs:
           sudo podman rmi -a -f || true
           sudo rm -rf "${RUNNER_TEMP}/bib-output" || true
 
-          qemu-img create -f qcow2 "${ASSETS_DIR}/disk.qcow2" 30G
+          qemu-img create -f qcow2 "${ASSETS_DIR}/disk.qcow2" 50G
           chmod 0666 "${ASSETS_DIR}/disk.qcow2"
           ls -lh "${ASSETS_DIR}"
           df -h
