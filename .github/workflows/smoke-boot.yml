@@ -20,7 +20,8 @@ concurrency:
 jobs:
   smoke_boot:
     name: OpenQA full install & task suite (halcyon)
-    runs-on: ubuntu-26.04
+    # Pin ubuntu-24.04 (6.8/6.11 kernel) until osbuild MountGuard fixes MS_PRIVATE+MS_REMOUNT EACCES on newer kernels (osbuild#2579)
+    runs-on: ubuntu-24.04
 
     permissions:
       contents: read
