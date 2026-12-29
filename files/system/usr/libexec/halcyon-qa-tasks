@@ -47,10 +47,10 @@ else
     sudo bootc status || true
 fi
 
-if findmnt -n -o FSTYPE / | grep -qx 'btrfs'; then
-    pass "Root filesystem is Btrfs"
+if findmnt -n -o SOURCE / | grep -qx 'composefs' && findmnt -T /sysroot -n -o FSTYPE | grep -qx 'btrfs' && findmnt -T /var -n -o FSTYPE | grep -qx 'btrfs'; then
+    pass "Root is composefs backed by Btrfs (/sysroot and /var)"
 else
-    fail "Root filesystem is not Btrfs: $(findmnt -n -o FSTYPE / || true)"
+    fail "Unexpected root/sysroot/var layout: /=$(findmnt -n -o SOURCE,FSTYPE / || true), /sysroot=$(findmnt -T /sysroot -n -o FSTYPE || true), /var=$(findmnt -T /var -n -o FSTYPE || true)"
 fi
 
 if swapon --show=NAME,TYPE --noheadings 2>/dev/null | grep -q 'zram0'; then
@@ -119,7 +119,7 @@ else
 fi
 
 check_cmd "greenboot required NVIDIA kmod check passes" /usr/lib/greenboot/check/required.d/10_nvidia_kmod_check.sh
-check_cmd "compsize inspects Btrfs /etc" sudo compsize /etc
+check_cmd "compsize inspects Btrfs /var/log" sudo compsize /var/log
 
 if ls /etc/bees/*.conf >/dev/null 2>&1 && systemctl list-timers 'beesd@*' --all --no-legend | grep -q 'beesd@'; then
     pass "bees-autodetect configured Btrfs UUID and enabled beesd@.timer"
@@ -208,7 +208,7 @@ check_cmd "OpenJDK javac available" javac -version
 check_cmd "mise available" mise --version
 check_cmd "starship available" starship --version
 check_cmd "xerj available" xerj --version
-check_cmd "kdevelop available" kdevelop --version
+check_cmd "kdevelop available" env QT_QPA_PLATFORM=offscreen kdevelop --version
 check_cmd "Wayland + native dev pkg-config headers present" \
     pkg-config --exists wayland-client wayland-protocols xkbcommon vulkan gl egl openssl gtk+-3.0
 check_cmd "Wayland utilities present" bash -c 'command -v wayland-info wtype wev wlr-randr wl-copy ydotool'

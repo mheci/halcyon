@@ -142,6 +142,16 @@ setup-keepassxc-brave:
 setup-virt-groups:
     #!/usr/bin/env bash
     set -euo pipefail
+    # On Fedora Atomic/bootc (nss-altfiles), system groups may live only in /usr/lib/group;
+    # usermod requires matching entries in /etc/group before modifying membership.
+    for grp in libvirt kvm input; do
+        if ! grep -q "^${grp}:" /etc/group; then
+            line="$(grep "^${grp}:" /usr/lib/group || true)"
+            if [[ -n "${line}" ]]; then
+                printf '%s\n' "${line}" | sudo tee -a /etc/group >/dev/null
+            fi
+        fi
+    done
     sudo usermod -aG libvirt,kvm,input "${USER}"
     echo "Added ${USER} to libvirt, kvm, and input groups. Log out and back in to apply."
 
@@ -192,7 +202,7 @@ gpu-mode mode="status":
         status)
             if command -v nvidia-smi >/dev/null 2>&1; then
                 echo "GPU:"
-                nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total,utilization.gpu,power.draw --format=csv,noheader
+                nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total,utilization.gpu,power.draw --format=csv,noheader || echo "  (no NVIDIA GPU active)"
             fi
             if command -v scxctl >/dev/null 2>&1; then
                 echo "Scheduler:"

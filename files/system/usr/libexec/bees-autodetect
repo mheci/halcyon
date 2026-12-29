@@ -18,11 +18,14 @@ done
 mkdir -p /etc/bees
 
 declare -A SEEN_UUIDS=()
-for mp in / /var/home /home; do
-    if ! findmnt -n -o FSTYPE "${mp}" 2>/dev/null | grep -qx "btrfs"; then
+for mp in / /sysroot /var /var/home /home; do
+    if [[ ! -e "${mp}" ]]; then
         continue
     fi
-    UUID="$(findmnt -n -o UUID "${mp}" 2>/dev/null || true)"
+    if ! findmnt -T "${mp}" -n -o FSTYPE 2>/dev/null | grep -qx "btrfs"; then
+        continue
+    fi
+    UUID="$(findmnt -T "${mp}" -n -o UUID 2>/dev/null || true)"
     if [[ -z "${UUID}" || -n "${SEEN_UUIDS[${UUID}]:-}" ]]; then
         continue
     fi
