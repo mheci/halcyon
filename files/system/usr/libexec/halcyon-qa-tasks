@@ -86,9 +86,9 @@ done
 
 if [[ "$(sysctl -n vm.max_map_count 2>/dev/null || echo 0)" -ge 2147483642 ]] \
     && [[ "$(sysctl -n fs.inotify.max_user_watches 2>/dev/null || echo 0)" -ge 524288 ]] \
-    && [[ "$(sysctl -n vm.swappiness 2>/dev/null || echo 0)" -eq 60 ]] \
+    && [[ "$(sysctl -n vm.swappiness 2>/dev/null || echo 0)" -eq 10 ]] \
     && [[ "$(sysctl -n vm.page-cluster 2>/dev/null || echo 99)" -eq 0 ]]; then
-    pass "Desktop sysctls applied (max_map_count, inotify, swappiness=60, page-cluster=0)"
+    pass "Desktop sysctls applied (max_map_count, inotify, swappiness=10, page-cluster=0)"
 else
     fail "Desktop sysctls mismatch"
 fi

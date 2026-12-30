@@ -1,6 +1,7 @@
-# Tuned for 32 GB RAM + disk swap partition with zstd zswap
+# Tuned for desktop RAM + disk swap partition with zstd zswap
 # Uses AND logic: only intervenes when BOTH available RAM and free swap drop below thresholds.
-# -M 1638400,819200 -> SIGTERM at 1.6 GB free RAM (~5%), SIGKILL at 800 MB (~2.5%)
-# -S 1638400,819200 -> SIGTERM at 1.6 GB free swap, SIGKILL at 800 MB
-# -r 3600           -> hourly status heartbeat in journald (low log noise)
-EARLYOOM_ARGS="-M 1638400,819200 -S 1638400,819200 -r 3600 --avoid '(^|/)(systemd|kwin_wayland|plasmashell|sddm|pipewire|wireplumber|dbus-broker|dbus-daemon|sshd|kitty|rex|rex-rune|scx_lavd|lactd)$' --prefer '(^|/)(cc1|cc1plus|clang|rustc|mold|ld|lld|gradle|java|Web Content|Isolated Web Co|chrome|brave|node|bun)$'"
+# Percentage thresholds (-m / -s) scale cleanly across RAM/swap sizes and do not fail when SwapTotal=0 (e.g. bcvk VMs).
+# -m 5,3 -> SIGTERM at 5% free RAM (~1.6 GB on 32 GB), SIGKILL at 3% (~960 MB)
+# -s 10,5 -> SIGTERM at 10% free swap, SIGKILL at 5%
+# -r 3600 -> hourly status heartbeat in journald (low log noise)
+EARLYOOM_ARGS="-m 5,3 -s 10,5 -r 3600 --avoid '(^|/)(systemd|kwin_wayland|plasmashell|sddm|pipewire|wireplumber|dbus-broker|dbus-daemon|sshd|kitty|rex|rex-rune|scx_lavd|lactd)$' --prefer '(^|/)(cc1|cc1plus|clang|rustc|mold|ld|lld|gradle|java|Web Content|Isolated Web Co|chrome|brave|node|bun)$'"
