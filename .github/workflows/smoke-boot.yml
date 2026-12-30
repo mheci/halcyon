@@ -5,6 +5,12 @@ on:
   schedule:
     - cron: '45 6 * * *'  # Daily 06:45 UTC (after 06:00 UTC daily image build)
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Container image tag to test (defaults to latest)"
+        required: false
+        default: "latest"
+        type: string
 
 env:
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
@@ -30,11 +36,14 @@ jobs:
 
     steps:
       - name: Prepare environment
+        env:
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           USER_UID=$(id -u)
           USER_GID=$(id -g)
+          IMAGE_TAG="${INPUT_IMAGE_TAG:-${DEFAULT_TAG}}"
           {
-            echo "IMAGE_REF=${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${DEFAULT_TAG}"
+            echo "IMAGE_REF=${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${IMAGE_TAG}"
             echo "USER_UID=${USER_UID}"
             echo "USER_GID=${USER_GID}"
             echo "ASSETS_DIR=${RUNNER_TEMP}/openqa-assets-halcyon"
