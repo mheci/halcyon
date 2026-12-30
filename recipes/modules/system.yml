@@ -11,6 +11,9 @@ modules:
     kargs:
       - processor.max_cstate=1
       - nvme_core.default_ps_max_latency_us=0
+      - zswap.enabled=1
+      - zswap.max_pool_percent=20
+      - zswap.shrinker_enabled=1
 
   - type: systemd
     system:
@@ -21,10 +24,10 @@ modules:
         - scx_loader.service
         - lactd.service
         - libvirtd.service
-        - bees-autodetect.service
         - podman.socket
         - halcyon-update-check.timer
         - halcyon-smoke-boot.service
+        - halcyon-zswap-compressor.service
       disabled:
         - systemd-oomd.service
         - systemd-oomd.socket

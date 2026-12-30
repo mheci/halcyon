@@ -155,13 +155,6 @@ setup-virt-groups:
     sudo usermod -aG libvirt,kvm,input "${USER}"
     echo "Added ${USER} to libvirt, kvm, and input groups. Log out and back in to apply."
 
-# Show automated beesd Btrfs deduplication timer status and configs
-bees-status:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    systemctl list-timers 'beesd@*' --all
-    ls -la /etc/bees/ 2>/dev/null || echo "No /etc/bees configs yet."
-
 # Download XERJ local neural query model bundle (~390 MiB) into ~/.local/share/xerj/model
 setup-xerj-model:
     #!/usr/bin/env bash
@@ -215,7 +208,7 @@ gpu-mode mode="status":
             ;;
     esac
 
-# Run unified OS health diagnostics (GPU, daemons, greenboot, beesd, shader cache, Flatpak policy, KeePassXC bridge)
+# Run unified OS health diagnostics (GPU, daemons, greenboot, swap/zswap, shader cache, Flatpak policy, KeePassXC bridge)
 doctor:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -244,8 +237,14 @@ doctor:
     echo "--- Update Policy (notify-only, never auto-download) ---"
     echo "  bootc-fetch-apply-updates.timer: $(systemctl is-enabled bootc-fetch-apply-updates.timer 2>/dev/null || true)"
     echo "  halcyon-update-check.timer:      $(systemctl is-enabled halcyon-update-check.timer 2>/dev/null || true)"
-    echo "--- beesd Btrfs Dedup ---"
-    systemctl list-timers 'beesd@*' --all --no-pager 2>/dev/null || echo "  (no timers)"
+    echo "--- Swap & zswap ---"
+    SWAP_OUT="$(swapon --show=NAME,TYPE,SIZE,USED --noheadings 2>/dev/null || true)"
+    if [[ -n "${SWAP_OUT}" ]]; then
+        printf '%s\n' "${SWAP_OUT}" | sed 's/^/  /'
+    else
+        echo "  (no active swap)"
+    fi
+    echo "  zswap: enabled=$(cat /sys/module/zswap/parameters/enabled 2>/dev/null || echo n/a) compressor=$(cat /sys/module/zswap/parameters/compressor 2>/dev/null || echo n/a) max_pool_percent=$(cat /sys/module/zswap/parameters/max_pool_percent 2>/dev/null || echo n/a) shrinker=$(cat /sys/module/zswap/parameters/shrinker_enabled 2>/dev/null || echo n/a)"
     echo "--- Flatpak Policy (expect 0 preinstalled) ---"
     if command -v flatpak >/dev/null 2>&1; then
         COUNT="$(flatpak list --app --columns=application 2>/dev/null | wc -l || echo 0)"

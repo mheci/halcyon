@@ -5,6 +5,12 @@ on:
   schedule:
     - cron: '45 6 * * *'  # Daily 06:45 UTC (after 06:00 UTC daily image build)
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Container image tag to test (defaults to latest)"
+        required: false
+        default: "latest"
+        type: string
 
 env:
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
@@ -30,11 +36,14 @@ jobs:
 
     steps:
       - name: Prepare environment
+        env:
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           USER_UID=$(id -u)
           USER_GID=$(id -g)
+          IMAGE_TAG="${INPUT_IMAGE_TAG:-${DEFAULT_TAG}}"
           {
-            echo "IMAGE_REF=${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${DEFAULT_TAG}"
+            echo "IMAGE_REF=${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:${IMAGE_TAG}"
             echo "USER_UID=${USER_UID}"
             echo "USER_GID=${USER_GID}"
             echo "ASSETS_DIR=${RUNNER_TEMP}/openqa-assets-halcyon"
@@ -82,7 +91,7 @@ jobs:
             --output /output \
             --chown "${USER_UID}:${USER_GID}" \
             --use-librepo=True \
-            --rootfs=btrfs \
+            --rootfs=ext4 \
             --type anaconda-iso \
             "${IMAGE_REF}"
 
@@ -90,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y qemu-utils ovmf
+          sudo apt-get install -y qemu-utils ovmf xorriso cpio isomd5sum
           if [[ -e /dev/kvm ]]; then
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
               | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
@@ -106,11 +115,13 @@ jobs:
           mv "${ISO_SRC}" "${ASSETS_DIR}/install.iso"
           chmod 0644 "${ASSETS_DIR}/install.iso"
 
-          # Reclaim podman/osbuild storage before booting QEMU+openQA
+          # Reclaim podman/osbuild storage before injecting updates.img and booting QEMU+openQA
           sudo podman rmi -a -f || true
           sudo rm -rf "${RUNNER_TEMP}/bib-output" || true
 
-          qemu-img create -f qcow2 "${ASSETS_DIR}/disk.qcow2" 30G
+          bash scripts/inject-anaconda-updates.sh "${ASSETS_DIR}/install.iso" disk_config/anaconda/99-halcyon-storage.conf
+
+          qemu-img create -f qcow2 "${ASSETS_DIR}/disk.qcow2" 60G
           chmod 0666 "${ASSETS_DIR}/disk.qcow2"
           ls -lh "${ASSETS_DIR}"
           df -h

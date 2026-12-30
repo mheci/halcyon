@@ -9,7 +9,9 @@ keyboard us
 timezone UTC
 zerombr
 clearpart --all --initlabel
-autopart --nohome --type=btrfs
+# Relies on injected /images/updates.img (etc/anaconda/conf.d/99-halcyon-storage.conf)
+# so QA exercises the exact same Automatic partitioning defaults (PLAIN ext4 + swap partition).
+autopart
 network --bootproto=dhcp --device=link --activate --onboot=on
 rootpw --lock
 user --name=halcyon --groups=wheel --password=halcyon --plaintext

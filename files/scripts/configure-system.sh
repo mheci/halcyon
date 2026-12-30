@@ -7,7 +7,6 @@ mkdir -p /efi
 
 # Ensure helper binaries and greenboot hooks are executable
 chmod 0755 \
-    /usr/libexec/bees-autodetect \
     /usr/libexec/halcyon-qa-tasks \
     /usr/libexec/halcyon-update-check \
     /usr/libexec/halcyon-update-notify \

@@ -1,0 +1,14 @@
+[Unit]
+Description=Configure zswap zstd compressor before swap activation
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=swap.target sysinit.target
+ConditionPathExists=/sys/module/zswap/parameters/compressor
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'modprobe zstd && printf zstd > /sys/module/zswap/parameters/compressor'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

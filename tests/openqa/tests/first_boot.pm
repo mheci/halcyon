@@ -2,7 +2,7 @@ use Mojo::Base 'basetest';
 use testapi;
 
 sub run {
-    # After `reboot --eject`, QEMU boots straight from the freshly installed UEFI Btrfs disk.
+    # After `reboot --eject`, QEMU boots straight from the freshly installed UEFI ext4 disk.
     # Wait for halcyon-smoke-boot.service to verify kernel, dmesg, core daemons, greenboot, and display manager.
     my $out = wait_serial(
         qr/HALCYON_SMOKE_PASS|HALCYON_SMOKE_FAIL|Kernel panic|Emergency Mode|Failed to start Switch Root|Oops:|BUG:|Call Trace:|bad shim signature|Failed to boot both default and fallback entries/,
@@ -20,7 +20,7 @@ sub run {
         die "First boot detected fatal error on serial0:\n$out";
     }
 
-    record_info('First Boot OK', 'Installed UEFI Btrfs system booted cleanly with active display manager.');
+    record_info('First Boot OK', 'Installed UEFI ext4 system booted cleanly with active display manager.');
 }
 
 sub test_flags {

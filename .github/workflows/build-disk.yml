@@ -15,6 +15,8 @@ on:
     paths:
       - 'disk_config/disk.toml'
       - 'disk_config/iso.toml'
+      - 'disk_config/anaconda/**'
+      - 'scripts/inject-anaconda-updates.sh'
       - '.github/workflows/build-disk.yml'
 
 env:
@@ -30,7 +32,8 @@ concurrency:
 jobs:
   build:
     name: Build disk images (${{ matrix.disk-type }})
-    runs-on: ubuntu-26.04
+    # Pin ubuntu-24.04 (6.8/6.11 kernel) until osbuild MountGuard fixes MS_PRIVATE+MS_REMOUNT EACCES on newer kernels (osbuild#2579)
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +73,24 @@ jobs:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
           chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
           types: ${{ matrix.disk-type }}
-          additional-args: --use-librepo=True --rootfs=btrfs
+          additional-args: --use-librepo=True --rootfs=ext4
+
+      - name: Inject Anaconda storage defaults (ext4 + swap, Btrfs option)
+        if: matrix.disk-type == 'anaconda-iso'
+        env:
+          OUTPUT_DIR: ${{ steps.build.outputs.output-directory }}
+        run: |
+          set -euo pipefail
+          # Reclaim podman container storage before remastering ISO to avoid ENOSPC on runner
+          sudo podman rmi -a -f || true
+          sudo apt-get update
+          sudo apt-get install -y xorriso cpio isomd5sum
+          ISO_SRC="$(find "${OUTPUT_DIR}" -type f -name '*.iso' | head -n 1)"
+          if [[ -z "${ISO_SRC}" || ! -f "${ISO_SRC}" ]]; then
+            echo "ERROR: Could not locate built ISO under ${OUTPUT_DIR}" >&2
+            exit 1
+          fi
+          bash scripts/inject-anaconda-updates.sh "${ISO_SRC}" disk_config/anaconda/99-halcyon-storage.conf
 
       - name: Upload disk images and Checksum to Job Artifacts
         if: inputs.upload-to-s3 != true && github.event_name != 'pull_request'
