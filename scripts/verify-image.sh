@@ -107,6 +107,7 @@ EXPECTED_ENABLED_UNITS=(
     podman.socket
     halcyon-update-check.timer
     halcyon-smoke-boot.service
+    halcyon-zswap-compressor.service
 )
 
 EXPECTED_MASKED_OR_DISABLED_UNITS=(
@@ -120,6 +121,7 @@ EXPECTED_CONFIGS=(
     /etc/default/earlyoom
     /etc/greenboot/greenboot.conf
     /etc/systemd/zram-generator.conf
+    /etc/modules-load.d/zswap.conf
     /etc/environment.d/90-gpu-dev.conf
     /etc/scx_loader/config.toml
     /etc/sysctl.d/99-desktop-tuning.conf
@@ -205,6 +207,12 @@ done
 echo "==> Verifying default bootc root filesystem config (ext4)..."
 if ! grep -Eq '^[[:space:]]*type[[:space:]]*=[[:space:]]*"ext4"[[:space:]]*$' /usr/lib/bootc/install/50-halcyon.toml; then
     echo "ERROR: /usr/lib/bootc/install/50-halcyon.toml does not set type = \"ext4\"" >&2
+    exit 1
+fi
+
+echo "==> Verifying zram-generator is disabled (swap partition + zswap used instead)..."
+if grep -Eq '^[[:space:]]*\[zram' /etc/systemd/zram-generator.conf; then
+    echo "ERROR: /etc/systemd/zram-generator.conf still defines a [zram*] device" >&2
     exit 1
 fi
 

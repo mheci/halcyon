@@ -7,7 +7,7 @@ sub run {
     save_screenshot;
     send_key 'ret';
 
-    # Wait for complete unattended Anaconda installation onto the blank 50 GiB UEFI ext4 disk.
+    # Wait for complete unattended Anaconda installation onto the blank 60 GiB UEFI ext4 disk.
     # Capture periodic screenshots so live installer progress is visible in artifacts.
     my $deadline = time() + 1200;
     my $out;
