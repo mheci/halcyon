@@ -33,7 +33,7 @@ jobs:
   build:
     name: Build disk images (${{ matrix.disk-type }})
     # Pin ubuntu-24.04 (6.8/6.11 kernel) until osbuild MountGuard fixes MS_PRIVATE+MS_REMOUNT EACCES on newer kernels (osbuild#2579)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
